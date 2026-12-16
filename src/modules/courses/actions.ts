@@ -1,30 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole } from "@/modules/auth/guards";
-import { auth } from "@/modules/auth/server";
+import { assertCanEditCurriculum } from "./permissions";
+import { discardLessonVideos } from "@/modules/lessons/mux";
 
 // Server actions can be called directly by anyone on the internet,
 // so every one of them checks who is asking before it does anything.
 
 export type ActionState = { error?: string; message?: string };
-
-async function assertCanEditCurriculum(courseId: string) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/sign-in");
-  if (session.user.role === "ADMIN") return;
-  if (session.user.role === "INSTRUCTOR") {
-    const assigned = await db.courseInstructor.findUnique({
-      where: { courseId_userId: { courseId, userId: session.user.id } },
-    });
-    if (assigned) return;
-  }
-  throw new Error("You are not allowed to edit this course.");
-}
 
 async function courseOfModule(moduleId: string) {
   const found = await db.module.findUnique({ where: { id: moduleId } });
@@ -197,7 +184,9 @@ export async function renameModule(
 
 export async function deleteModule(moduleId: string): Promise<ActionState> {
   await courseOfModule(moduleId);
+  const lessons = await db.lesson.findMany({ where: { moduleId } });
   await db.module.delete({ where: { id: moduleId } });
+  await discardLessonVideos(lessons);
   revalidatePath("/", "layout");
   return {};
 }
@@ -273,8 +262,9 @@ export async function updateLesson(
 }
 
 export async function deleteLesson(lessonId: string): Promise<ActionState> {
-  await courseOfLesson(lessonId);
+  const lesson = await courseOfLesson(lessonId);
   await db.lesson.delete({ where: { id: lessonId } });
+  await discardLessonVideos([lesson]);
   revalidatePath("/", "layout");
   return {};
 }

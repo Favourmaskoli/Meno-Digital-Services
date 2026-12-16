@@ -27,6 +27,7 @@ model User {
   teaching      CourseInstructor[]
   enrollments   Enrollment[]
   payments      Payment[]
+  progress      LessonProgress[]
 
   @@map("user")
 }
@@ -145,6 +146,13 @@ model Lesson {
   required    Boolean  @default(true)
   // Used later so lessons added after a student enrolls don't block their certificate.
   createdAt   DateTime @default(now())
+  // Free preview lessons can be watched by anyone once the course is published.
+  isPreview     Boolean          @default(false)
+  videoStatus   VideoStatus      @default(NONE)
+  muxUploadId   String?
+  muxAssetId    String?
+  muxPlaybackId String?
+  progress      LessonProgress[]
 
   @@index([moduleId])
   @@map("lesson")
@@ -190,4 +198,24 @@ model Enrollment {
   @@unique([userId, courseId])
   @@index([courseId])
   @@map("enrollment")
+}
+
+enum VideoStatus {
+  NONE
+  UPLOADING
+  PROCESSING
+  READY
+  ERRORED
+}
+
+model LessonProgress {
+  userId      String
+  lessonId    String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@id([userId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_progress")
 }

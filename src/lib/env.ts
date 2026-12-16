@@ -19,6 +19,10 @@ const schema = z.object({
   ),
   RESEND_API_KEY: optional(z.string().startsWith("re_", "must start with re_")),
   EMAIL_FROM: optional(z.string()),
+  MUX_TOKEN_ID: optional(z.string()),
+  MUX_TOKEN_SECRET: optional(z.string()),
+  MUX_SIGNING_KEY_ID: optional(z.string()),
+  MUX_SIGNING_PRIVATE_KEY: optional(z.string()),
 });
 
 const parsed = schema.safeParse(process.env);

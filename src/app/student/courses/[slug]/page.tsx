@@ -4,6 +4,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 import { requireRole } from "@/modules/auth/guards";
 import { formatExpiry, isActive } from "@/modules/enrollments/access";
 import { getEnrolledCourse } from "@/modules/enrollments/queries";
+import { completedLessonIds } from "@/modules/lessons/queries";
 
 export default async function Page({
   params,
@@ -11,9 +12,13 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const user = await requireRole("STUDENT");
-  const enrollment = await getEnrolledCourse(user.id, (await params).slug);
+  const { slug } = await params;
+  const enrollment = await getEnrolledCourse(user.id, slug);
   if (!enrollment || !isActive(enrollment)) notFound();
   const { course } = enrollment;
+
+  const done = await completedLessonIds(user.id, course.id);
+  const total = course.modules.reduce((n, m) => n + m.lessons.length, 0);
 
   return (
     <DashboardShell title={course.title} name={user.name}>
@@ -25,6 +30,17 @@ export default async function Page({
           {formatExpiry(enrollment.expiresAt)}
         </span>
       </div>
+      <div className="space-y-2">
+        <p className="text-sm font-medium">
+          {done.size} of {total} lessons completed
+        </p>
+        <progress
+          className="h-2 w-full accent-[#1b4fe0]"
+          value={done.size}
+          max={total || 1}
+          aria-label="Course progress"
+        />
+      </div>
       {course.modules.map((module, i) => (
         <section key={module.id} className="panel">
           <h2 className="font-semibold">
@@ -32,20 +48,23 @@ export default async function Page({
           </h2>
           <ol className="mt-3 divide-y divide-slate-200">
             {module.lessons.map((lesson, l) => (
-              <li key={lesson.id} className="py-3">
-                <p className="font-medium">
-                  {l + 1}. {lesson.title}
-                  {!lesson.required && (
-                    <span className="ml-2 text-sm text-slate-500">
-                      (optional)
-                    </span>
+              <li key={lesson.id}>
+                <Link
+                  href={`/student/courses/${slug}/lessons/${lesson.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3 hover:text-brand"
+                >
+                  <span className="font-medium">
+                    {l + 1}. {lesson.title}
+                    {!lesson.required && (
+                      <span className="ml-2 text-sm font-normal text-slate-500">
+                        (optional)
+                      </span>
+                    )}
+                  </span>
+                  {done.has(lesson.id) && (
+                    <span className="text-sm text-green-800">Completed</span>
                   )}
-                </p>
-                {lesson.description && (
-                  <p className="mt-2 text-sm whitespace-pre-line text-slate-700">
-                    {lesson.description}
-                  </p>
-                )}
+                </Link>
               </li>
             ))}
           </ol>

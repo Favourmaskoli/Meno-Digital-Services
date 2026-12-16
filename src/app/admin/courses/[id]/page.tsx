@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { progressByStudent } from "@/modules/lessons/queries";
 import { extendAccess } from "@/modules/enrollments/actions";
 import { formatExpiry } from "@/modules/enrollments/access";
 import { listEnrollmentsIn } from "@/modules/enrollments/queries";
@@ -26,10 +27,11 @@ export default async function Page({
 }) {
   const user = await requireRole("ADMIN");
   const { id } = await params;
-  const [course, instructors, enrollments] = await Promise.all([
+  const [course, instructors, enrollments, progress] = await Promise.all([
     getCourseForEditing(id),
     listInstructorUsers(),
     listEnrollmentsIn(id),
+    progressByStudent(id),
   ]);
   if (!course) notFound();
 
@@ -141,6 +143,10 @@ export default async function Page({
               <p className="text-sm text-slate-600">
                 {formatExpiry(e.expiresAt)}
               </p>
+              <p className="text-sm text-slate-600">
+                {progress.byUser.get(e.userId) ?? 0} of {progress.total} lessons
+                completed
+              </p>
             </div>
             {e.expiresAt && (
               <ActionForm
@@ -164,7 +170,7 @@ export default async function Page({
         ))}
       </section>
 
-      <CurriculumEditor courseId={course.id} modules={course.modules} />
+      <CurriculumEditor courseId={course.id} modules={course.modules} isAdmin />
     </DashboardShell>
   );
 }

@@ -2,7 +2,7 @@
 
 Meno Digital Services, with Meno Digital Academy as its training division.
 
-Phase 3 (current): accounts and roles, course management, public website, Paystack payments, enrollment with expiry and extensions, email verification and password reset. Video comes in Phase 4.
+Phase 4 (current): accounts and roles, course management, public website, Paystack payments, enrollment, email verification, private video lessons on Mux and lesson progress. Assignments and the final assessment come in Phase 5.
 
 ## Stack
 
@@ -56,3 +56,9 @@ Protected pages call `requireRole()` from `src/modules/auth/guards.ts`. Do the s
 - With `RESEND_API_KEY` empty, emails (verification and password reset links) are printed in the terminal running `pnpm dev`. A key is required in production.
 - When the site is online, set the Paystack webhook URL to `https://YOUR-DOMAIN/api/webhooks/paystack` and put the signing secret in `PAYSTACK_WEBHOOK_SECRET`.
 - Access is only granted in `src/modules/payments/fulfil.ts`, after the payment is verified with Paystack.
+
+## Video lessons
+
+- Fill in the four `MUX_*` values in `.env`. Without them the app runs, but uploads are switched off.
+- Videos are uploaded with a signed playback policy. Pages create short-lived playback tokens only after checking that the viewer may watch.
+- An admin can mark a lesson as a free preview, which anyone can watch once the course is published.

@@ -1,4 +1,8 @@
 import { ActionButton, ActionForm } from "@/components/forms";
+import { LessonVideoManager } from "@/components/lesson-video-manager";
+import { VideoPlayer } from "@/components/video-player";
+import { setPreview } from "@/modules/lessons/actions";
+import { isMuxConfigured, signPlayback } from "@/modules/lessons/mux";
 import {
   addLesson,
   addModule,
@@ -15,6 +19,9 @@ type Lesson = {
   title: string;
   description: string;
   required: boolean;
+  isPreview: boolean;
+  videoStatus: "NONE" | "UPLOADING" | "PROCESSING" | "READY" | "ERRORED";
+  muxPlaybackId: string | null;
 };
 type Module = { id: string; title: string; lessons: Lesson[] };
 
@@ -50,9 +57,11 @@ function LessonFields({ lesson }: { lesson?: Lesson }) {
 export function CurriculumEditor({
   courseId,
   modules,
+  isAdmin = false,
 }: {
   courseId: string;
   modules: Module[];
+  isAdmin?: boolean;
 }) {
   return (
     <section className="space-y-4">
@@ -156,6 +165,50 @@ export function CurriculumEditor({
                       Delete
                     </ActionButton>
                   </div>
+                </div>
+                <div className="mt-2 space-y-2">
+                  <LessonVideoManager
+                    lessonId={lesson.id}
+                    title={lesson.title}
+                    status={lesson.videoStatus}
+                    enabled={isMuxConfigured()}
+                  />
+                  {lesson.videoStatus === "READY" &&
+                    lesson.muxPlaybackId &&
+                    isMuxConfigured() && (
+                      <details>
+                        <summary className="cursor-pointer text-sm text-slate-600">
+                          Watch video
+                        </summary>
+                        <div className="mt-2">
+                          <VideoPlayer
+                            playbackId={lesson.muxPlaybackId}
+                            tokens={signPlayback(lesson.muxPlaybackId)}
+                            title={lesson.title}
+                          />
+                        </div>
+                      </details>
+                    )}
+                  {isAdmin ? (
+                    <ActionButton
+                      className={small}
+                      action={setPreview.bind(
+                        null,
+                        lesson.id,
+                        !lesson.isPreview,
+                      )}
+                    >
+                      {lesson.isPreview
+                        ? "Stop free preview"
+                        : "Make free preview"}
+                    </ActionButton>
+                  ) : (
+                    lesson.isPreview && (
+                      <p className="text-sm text-slate-600">
+                        Free preview: anyone can watch this.
+                      </p>
+                    )
+                  )}
                 </div>
                 <details className="mt-2">
                   <summary className="cursor-pointer text-sm text-slate-600">

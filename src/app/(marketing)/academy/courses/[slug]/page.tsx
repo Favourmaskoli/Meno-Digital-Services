@@ -45,7 +45,17 @@ export default async function CoursePage({
               </h3>
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-slate-700">
                 {module.lessons.map((lesson) => (
-                  <li key={lesson.id}>{lesson.title}</li>
+                  <li key={lesson.id}>
+                    {lesson.title}
+                    {lesson.isPreview && lesson.videoStatus === "READY" && (
+                      <Link
+                        href={`/academy/courses/${course.slug}/preview/${lesson.id}`}
+                        className="ml-3 text-sm font-semibold text-brand underline"
+                      >
+                        Watch free preview
+                      </Link>
+                    )}
+                  </li>
                 ))}
               </ol>
             </section>

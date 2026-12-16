@@ -24,7 +24,12 @@ export function getPublishedCourse(slug: string) {
           title: true,
           lessons: {
             orderBy: inOrder,
-            select: { id: true, title: true },
+            select: {
+              id: true,
+              title: true,
+              isPreview: true,
+              videoStatus: true,
+            },
           },
         },
       },
