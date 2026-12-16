@@ -12,9 +12,14 @@ export default async function Page() {
     <DashboardShell title="Admin dashboard" name={user.name}>
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Courses</h2>
-        <Link href="/admin/courses/new" className="btn btn-primary">
-          New course
-        </Link>
+        <div className="flex gap-2">
+          <Link href="/admin/payments" className="btn btn-outline">
+            Payments
+          </Link>
+          <Link href="/admin/courses/new" className="btn btn-primary">
+            New course
+          </Link>
+        </div>
       </div>
       {courses.length === 0 ? (
         <p className="text-slate-600">No courses yet. Create your first one.</p>

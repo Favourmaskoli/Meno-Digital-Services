@@ -81,6 +81,13 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             required
           />
         </label>
+        {!isSignUp && (
+          <p className="text-right text-sm">
+            <Link className="underline" href="/forgot-password">
+              Forgot your password?
+            </Link>
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-sm text-red-700">
             {error}

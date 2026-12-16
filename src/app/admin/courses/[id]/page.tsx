@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { extendAccess } from "@/modules/enrollments/actions";
+import { formatExpiry } from "@/modules/enrollments/access";
+import { listEnrollmentsIn } from "@/modules/enrollments/queries";
 import { notFound } from "next/navigation";
 import { CourseFields } from "@/components/course-fields";
 import { CurriculumEditor } from "@/components/curriculum-editor";
@@ -23,9 +26,10 @@ export default async function Page({
 }) {
   const user = await requireRole("ADMIN");
   const { id } = await params;
-  const [course, instructors] = await Promise.all([
+  const [course, instructors, enrollments] = await Promise.all([
     getCourseForEditing(id),
     listInstructorUsers(),
+    listEnrollmentsIn(id),
   ]);
   if (!course) notFound();
 
@@ -116,6 +120,48 @@ export default async function Page({
             </p>
           )
         )}
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold">Enrolled students</h2>
+        {enrollments.length === 0 && (
+          <p className="text-slate-600">No students yet.</p>
+        )}
+        {enrollments.map((e) => (
+          <div
+            key={e.id}
+            className="panel space-y-3"
+            data-enrollment={e.user.email}
+          >
+            <div>
+              <p className="font-medium">
+                {e.user.name}{" "}
+                <span className="text-sm text-slate-600">({e.user.email})</span>
+              </p>
+              <p className="text-sm text-slate-600">
+                {formatExpiry(e.expiresAt)}
+              </p>
+            </div>
+            {e.expiresAt && (
+              <ActionForm
+                action={extendAccess.bind(null, e.id)}
+                submit="Extend access"
+              >
+                <label className="field max-w-40">
+                  <span>Days to add</span>
+                  <input
+                    name="days"
+                    type="number"
+                    min={1}
+                    step={1}
+                    required
+                    placeholder="30"
+                  />
+                </label>
+              </ActionForm>
+            )}
+          </div>
+        ))}
       </section>
 
       <CurriculumEditor courseId={course.id} modules={course.modules} />

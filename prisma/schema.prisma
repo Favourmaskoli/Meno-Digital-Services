@@ -25,6 +25,8 @@ model User {
   sessions      Session[]
   accounts      Account[]
   teaching      CourseInstructor[]
+  enrollments   Enrollment[]
+  payments      Payment[]
 
   @@map("user")
 }
@@ -104,6 +106,8 @@ model Course {
   updatedAt   DateTime           @default(now()) @updatedAt
   modules     Module[]
   instructors CourseInstructor[]
+  enrollments Enrollment[]
+  payments    Payment[]
 
   @@map("course")
 }
@@ -144,4 +148,46 @@ model Lesson {
 
   @@index([moduleId])
   @@map("lesson")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  // Paystack says money was received, but the amount or currency is not what we asked for.
+  REVIEW
+}
+
+model Payment {
+  id         String        @id @default(cuid())
+  reference  String        @unique
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courseId   String
+  course     Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  // Price and access period as they were when the student clicked Pay.
+  amountKobo Int
+  accessDays Int?
+  status     PaymentStatus @default(PENDING)
+  paidAt     DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId])
+  @@index([courseId])
+  @@map("payment")
+}
+
+model Enrollment {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courseId   String
+  course     Course    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  enrolledAt DateTime  @default(now())
+  // NULL means lifetime access.
+  expiresAt  DateTime?
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("enrollment")
 }

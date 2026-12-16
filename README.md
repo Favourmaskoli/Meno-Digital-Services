@@ -2,7 +2,7 @@
 
 Meno Digital Services, with Meno Digital Academy as its training division.
 
-Phase 2 (current): accounts and roles, course management for admins and instructors, and the public website (`/`, `/academy` and course pages). Payments, enrollment and video come in later phases.
+Phase 3 (current): accounts and roles, course management, public website, Paystack payments, enrollment with expiry and extensions, email verification and password reset. Video comes in Phase 4.
 
 ## Stack
 
@@ -49,3 +49,10 @@ This needs access to the database, so only the project owner can do it. An invit
 - `prisma/` database schema and migrations
 
 Protected pages call `requireRole()` from `src/modules/auth/guards.ts`. Do the same in every new protected page, server action and API route.
+
+## Payments and email
+
+- Put your Paystack **test** secret key in `PAYSTACK_SECRET_KEY`. Without it, course pages show "Enrollment opens soon".
+- With `RESEND_API_KEY` empty, emails (verification and password reset links) are printed in the terminal running `pnpm dev`. A key is required in production.
+- When the site is online, set the Paystack webhook URL to `https://YOUR-DOMAIN/api/webhooks/paystack` and put the signing secret in `PAYSTACK_WEBHOOK_SECRET`.
+- Access is only granted in `src/modules/payments/fulfil.ts`, after the payment is verified with Paystack.

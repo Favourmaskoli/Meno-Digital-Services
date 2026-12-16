@@ -28,7 +28,7 @@ function LessonFields({ lesson }: { lesson?: Lesson }) {
         <input name="title" required defaultValue={lesson?.title} />
       </label>
       <label className="field">
-        <span>Notes or description (not shown to the public)</span>
+        <span>Notes or description (shown only to enrolled students)</span>
         <textarea
           name="description"
           rows={3}

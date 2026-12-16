@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EnrollBox } from "@/components/enroll-box";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import {
@@ -75,9 +76,9 @@ export default async function CoursePage({
             </div>
           )}
         </dl>
-        <p className="mt-6 rounded-full bg-white/10 px-4 py-3 text-center text-sm font-semibold">
-          Enrollment opens soon
-        </p>
+        <div className="mt-6">
+          <EnrollBox courseId={course.id} slug={course.slug} />
+        </div>
       </aside>
     </div>
   );
