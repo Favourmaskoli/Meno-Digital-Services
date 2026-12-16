@@ -1,0 +1,124 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { CourseFields } from "@/components/course-fields";
+import { CurriculumEditor } from "@/components/curriculum-editor";
+import { DashboardShell } from "@/components/dashboard-shell";
+import { ActionButton, ActionForm } from "@/components/forms";
+import { requireRole } from "@/modules/auth/guards";
+import {
+  assignInstructor,
+  removeInstructor,
+  setPublished,
+  updateCourse,
+} from "@/modules/courses/actions";
+import {
+  getCourseForEditing,
+  listInstructorUsers,
+} from "@/modules/courses/queries";
+
+export default async function Page({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const user = await requireRole("ADMIN");
+  const { id } = await params;
+  const [course, instructors] = await Promise.all([
+    getCourseForEditing(id),
+    listInstructorUsers(),
+  ]);
+  if (!course) notFound();
+
+  const published = course.status === "PUBLISHED";
+  const assigned = new Set(course.instructors.map((i) => i.userId));
+  const available = instructors.filter((i) => !assigned.has(i.id));
+
+  return (
+    <DashboardShell title={course.title} name={user.name}>
+      <Link href="/admin" className="text-sm underline">
+        Back to courses
+      </Link>
+
+      <section className="panel flex flex-wrap items-center justify-between gap-3">
+        <p>
+          {published
+            ? "Published. Visitors can see this course."
+            : "Draft. Only you and its instructors can see this course."}
+          {published && (
+            <Link
+              href={`/academy/courses/${course.slug}`}
+              className="ml-2 underline"
+            >
+              View page
+            </Link>
+          )}
+        </p>
+        <ActionButton
+          action={setPublished.bind(null, course.id, !published)}
+          className="btn btn-primary"
+        >
+          {published ? "Unpublish" : "Publish"}
+        </ActionButton>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold">Course details</h2>
+        <ActionForm
+          action={updateCourse.bind(null, course.id)}
+          submit="Save changes"
+          className="panel space-y-3"
+        >
+          <CourseFields course={course} />
+        </ActionForm>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold">Instructors</h2>
+        {course.instructors.map(({ user: i }) => (
+          <div
+            key={i.id}
+            className="panel flex flex-wrap items-center justify-between gap-2"
+          >
+            <span>
+              {i.name}{" "}
+              <span className="text-sm text-slate-600">({i.email})</span>
+            </span>
+            <ActionButton
+              action={removeInstructor.bind(null, course.id, i.id)}
+              label={`Remove ${i.name}`}
+            >
+              Remove
+            </ActionButton>
+          </div>
+        ))}
+        {available.length > 0 ? (
+          <ActionForm
+            action={assignInstructor.bind(null, course.id)}
+            submit="Assign instructor"
+            className="panel space-y-3"
+          >
+            <label className="field">
+              <span>Instructor</span>
+              <select name="userId">
+                {available.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.name} ({i.email})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </ActionForm>
+        ) : (
+          instructors.length === 0 && (
+            <p className="text-slate-600">
+              No instructor accounts yet. Ask them to sign up, then run{" "}
+              <code>pnpm user:role their@email.com INSTRUCTOR</code>
+            </p>
+          )
+        )}
+      </section>
+
+      <CurriculumEditor courseId={course.id} modules={course.modules} />
+    </DashboardShell>
+  );
+}

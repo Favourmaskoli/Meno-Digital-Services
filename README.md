@@ -2,7 +2,7 @@
 
 Meno Digital Services, with Meno Digital Academy as its training division.
 
-Phase 1 (current): project foundation, email and password accounts, three roles (student, instructor, admin) and an empty dashboard for each.
+Phase 2 (current): accounts and roles, course management for admins and instructors, and the public website (`/`, `/academy` and course pages). Payments, enrollment and video come in later phases.
 
 ## Stack
 

@@ -24,6 +24,7 @@ model User {
   updatedAt     DateTime  @default(now()) @updatedAt
   sessions      Session[]
   accounts      Account[]
+  teaching      CourseInstructor[]
 
   @@map("user")
 }
@@ -73,4 +74,74 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+enum CourseStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum CourseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ALL_LEVELS
+}
+
+model Course {
+  id          String             @id @default(cuid())
+  slug        String             @unique
+  title       String
+  summary     String
+  description String             @default("")
+  level       CourseLevel        @default(BEGINNER)
+  // Money is stored in kobo (1 naira = 100 kobo), which is also what Paystack expects.
+  priceKobo   Int
+  // Days of access from the day a student enrolls. NULL means lifetime access.
+  accessDays  Int?
+  status      CourseStatus       @default(DRAFT)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @default(now()) @updatedAt
+  modules     Module[]
+  instructors CourseInstructor[]
+
+  @@map("course")
+}
+
+model CourseInstructor {
+  courseId String
+  userId   String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, userId])
+  @@index([userId])
+  @@map("course_instructor")
+}
+
+model Module {
+  id       String   @id @default(cuid())
+  courseId String
+  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title    String
+  position Int
+  lessons  Lesson[]
+
+  @@index([courseId])
+  @@map("module")
+}
+
+model Lesson {
+  id          String   @id @default(cuid())
+  moduleId    String
+  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title       String
+  description String   @default("")
+  position    Int
+  required    Boolean  @default(true)
+  // Used later so lessons added after a student enrolls don't block their certificate.
+  createdAt   DateTime @default(now())
+
+  @@index([moduleId])
+  @@map("lesson")
 }

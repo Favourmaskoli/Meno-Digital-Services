@@ -1,14 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/modules/auth/client";
 
 export function DashboardShell({
   title,
   name,
+  children,
 }: {
   title: string;
   name: string;
+  children?: React.ReactNode;
 }) {
   const router = useRouter();
 
@@ -20,19 +23,20 @@ export function DashboardShell({
   }
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-10">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <button
-          onClick={signOut}
-          className="rounded-md border border-slate-300 px-3 py-1.5"
-        >
-          Sign out
-        </button>
+    <main className="mx-auto max-w-3xl px-5 py-10">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="min-w-0 text-2xl font-semibold">{title}</h1>
+        <div className="flex gap-2">
+          <Link href="/academy" className="btn btn-outline">
+            View website
+          </Link>
+          <button onClick={signOut} className="btn btn-outline">
+            Sign out
+          </button>
+        </div>
       </header>
-      <p className="mt-6 text-slate-600">
-        Welcome, {name}. Features will appear here soon.
-      </p>
+      <p className="mt-2 text-slate-600">Signed in as {name}</p>
+      <div className="mt-8 space-y-8">{children}</div>
     </main>
   );
 }

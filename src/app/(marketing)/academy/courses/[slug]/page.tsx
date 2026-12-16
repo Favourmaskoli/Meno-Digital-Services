@@ -1,0 +1,84 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import {
+  formatAccess,
+  formatPrice,
+  levelLabels,
+} from "@/modules/courses/format";
+import { getPublishedCourse } from "@/modules/courses/queries";
+
+export default async function CoursePage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  await connection();
+  const course = await getPublishedCourse((await params).slug);
+  if (!course) notFound();
+
+  return (
+    <div className="wrap grid items-start gap-10 py-10 md:grid-cols-[1fr_20rem] md:py-16">
+      <div className="min-w-0">
+        <Link href="/academy#courses" className="text-sm underline">
+          All courses
+        </Link>
+        <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-balance text-navy">
+          {course.title}
+        </h1>
+        <p className="mt-4 text-lg text-slate-600">{course.summary}</p>
+        {course.description && (
+          <p className="mt-8 max-w-prose whitespace-pre-line">
+            {course.description}
+          </p>
+        )}
+        <h2 className="mt-12 text-2xl font-bold">What the course covers</h2>
+        <div className="mt-6 space-y-4">
+          {course.modules.map((module, i) => (
+            <section
+              key={module.id}
+              className="rounded-2xl border border-slate-200 bg-white p-5"
+            >
+              <h3 className="font-bold">
+                Module {i + 1}: {module.title}
+              </h3>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-slate-700">
+                {module.lessons.map((lesson) => (
+                  <li key={lesson.id}>{lesson.title}</li>
+                ))}
+              </ol>
+            </section>
+          ))}
+        </div>
+      </div>
+      <aside className="order-first rounded-2xl bg-navy p-6 text-white md:sticky md:top-6 md:order-none">
+        <p className="text-4xl font-extrabold">
+          {formatPrice(course.priceKobo)}
+        </p>
+        <dl className="mt-5 space-y-3 text-sm">
+          <div>
+            <dt className="text-blue-200">Access</dt>
+            <dd className="font-semibold">{formatAccess(course.accessDays)}</dd>
+          </div>
+          <div>
+            <dt className="text-blue-200">Level</dt>
+            <dd className="font-semibold">{levelLabels[course.level]}</dd>
+          </div>
+          {course.instructors.length > 0 && (
+            <div>
+              <dt className="text-blue-200">
+                {course.instructors.length > 1 ? "Instructors" : "Instructor"}
+              </dt>
+              <dd className="font-semibold">
+                {course.instructors.map((i) => i.user.name).join(", ")}
+              </dd>
+            </div>
+          )}
+        </dl>
+        <p className="mt-6 rounded-full bg-white/10 px-4 py-3 text-center text-sm font-semibold">
+          Enrollment opens soon
+        </p>
+      </aside>
+    </div>
+  );
+}
