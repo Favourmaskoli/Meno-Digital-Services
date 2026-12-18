@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { grantAttempt } from "@/modules/assessments/actions";
 import { progressByStudent } from "@/modules/lessons/queries";
 import { extendAccess } from "@/modules/enrollments/actions";
 import { formatExpiry } from "@/modules/enrollments/access";
@@ -66,6 +67,10 @@ export default async function Page({
           {published ? "Unpublish" : "Publish"}
         </ActionButton>
       </section>
+
+      <Link href={`/teach/courses/${course.id}`} className="btn btn-outline">
+        Assignments and final assessment
+      </Link>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Course details</h2>
@@ -147,6 +152,18 @@ export default async function Page({
                 {progress.byUser.get(e.userId) ?? 0} of {progress.total} lessons
                 completed
               </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-sm text-slate-600">
+                Final assessment attempts allowed:{" "}
+                {course.maxAttempts + e.extraAttempts}
+              </span>
+              <ActionButton
+                className="btn btn-outline btn-small"
+                action={grantAttempt.bind(null, e.id)}
+              >
+                Give one more attempt
+              </ActionButton>
             </div>
             {e.expiresAt && (
               <ActionForm

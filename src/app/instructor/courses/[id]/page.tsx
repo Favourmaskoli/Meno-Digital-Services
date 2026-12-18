@@ -27,6 +27,9 @@ export default async function Page({
           on the website straight away.
         </p>
       )}
+      <Link href={`/teach/courses/${course.id}`} className="btn btn-outline">
+        Assignments and final assessment
+      </Link>
       <CurriculumEditor courseId={course.id} modules={course.modules} />
     </DashboardShell>
   );

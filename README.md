@@ -2,7 +2,7 @@
 
 Meno Digital Services, with Meno Digital Academy as its training division.
 
-Phase 4 (current): accounts and roles, course management, public website, Paystack payments, enrollment, email verification, private video lessons on Mux and lesson progress. Assignments and the final assessment come in Phase 5.
+Phase 5 (current): accounts and roles, course management, public website, Paystack payments, enrollment, private video lessons, assignments with grading and an auto-marked final assessment. Certificates come in Phase 6.
 
 ## Stack
 
