@@ -5,6 +5,9 @@ import { extendAccess } from "@/modules/enrollments/actions";
 import { formatExpiry } from "@/modules/enrollments/access";
 import { listEnrollmentsIn } from "@/modules/enrollments/queries";
 import { notFound } from "next/navigation";
+import { CourseCover } from "@/components/course-card";
+import { removeCoverImage, setCoverImage } from "@/modules/media/actions";
+import { isStorageConfigured } from "@/modules/storage/client";
 import { CourseFields } from "@/components/course-fields";
 import { CurriculumEditor } from "@/components/curriculum-editor";
 import { DashboardShell } from "@/components/dashboard-shell";
@@ -71,6 +74,12 @@ export default async function Page({
       <Link href={`/teach/courses/${course.id}`} className="btn btn-outline">
         Assignments and final assessment
       </Link>
+      <Link
+        href={`/teach/courses/${course.id}/projects`}
+        className="btn btn-outline ml-2"
+      >
+        Weekly projects
+      </Link>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Course details</h2>
@@ -81,6 +90,49 @@ export default async function Page({
         >
           <CourseFields course={course} />
         </ActionForm>
+      </section>
+
+      <section className="space-y-4" data-cover-section>
+        <h2 className="text-xl font-semibold">Cover image</h2>
+        <div className="panel space-y-3">
+          <CourseCover
+            coverImageKey={course.coverImageKey}
+            className="max-w-sm rounded-lg"
+          />
+          {isStorageConfigured() ? (
+            <>
+              <ActionForm
+                action={setCoverImage.bind(null, course.id)}
+                submit="Upload cover"
+                className="space-y-3"
+              >
+                <label className="field">
+                  <span>
+                    Cover image (JPG, PNG or WebP, up to 5 MB, 16:9 works best)
+                  </span>
+                  <input
+                    name="cover"
+                    type="file"
+                    required
+                    accept="image/jpeg,image/png,image/gif,image/webp"
+                  />
+                </label>
+              </ActionForm>
+              {course.coverImageKey && (
+                <ActionButton
+                  action={removeCoverImage.bind(null, course.id)}
+                  confirm="Remove the cover image?"
+                >
+                  Remove cover
+                </ActionButton>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-slate-600">
+              Uploads are off until file storage is set up (see the README).
+            </p>
+          )}
+        </div>
       </section>
 
       <section className="space-y-4">
@@ -187,7 +239,12 @@ export default async function Page({
         ))}
       </section>
 
-      <CurriculumEditor courseId={course.id} modules={course.modules} isAdmin />
+      <CurriculumEditor
+        courseId={course.id}
+        modules={course.modules}
+        weeks={course.durationWeeks}
+        isAdmin
+      />
     </DashboardShell>
   );
 }

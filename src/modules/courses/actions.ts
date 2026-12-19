@@ -6,7 +6,47 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireRole } from "@/modules/auth/guards";
 import { assertCanEditCurriculum } from "./permissions";
-import { discardLessonVideos } from "@/modules/lessons/mux";
+import { deleteObjects } from "@/modules/storage/client";
+import { getProvider } from "@/modules/videos/providers";
+
+async function discardVideos(
+  videos: {
+    id: string;
+    provider: "MUX" | "NEON";
+    status: "NONE" | "UPLOADING" | "PROCESSING" | "READY" | "ERRORED";
+    providerData: unknown;
+  }[],
+) {
+  for (const video of videos) await getProvider(video.provider).remove(video);
+}
+
+/** Keys of images and thumbnails that go away with a lesson or module. */
+async function storedFiles(
+  lessonWhere: { lessonId: string } | { lesson: { moduleId: string } },
+  moduleWhere: { moduleId: string } | undefined,
+) {
+  const [images, lessonResources, moduleResources] = await Promise.all([
+    db.lessonImage.findMany({
+      where: lessonWhere,
+      select: { storageKey: true },
+    }),
+    db.resource.findMany({
+      where: lessonWhere,
+      select: { thumbnailKey: true },
+    }),
+    moduleWhere
+      ? db.resource.findMany({
+          where: moduleWhere,
+          select: { thumbnailKey: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  return [
+    ...images.map((i) => i.storageKey),
+    ...lessonResources.map((r) => r.thumbnailKey),
+    ...moduleResources.map((r) => r.thumbnailKey),
+  ];
+}
 
 // Server actions can be called directly by anyone on the internet,
 // so every one of them checks who is asking before it does anything.
@@ -40,6 +80,14 @@ const courseSchema = z.object({
     .int("Use whole naira, without kobo.")
     .min(1, "Enter a price above ₦0.")
     .max(20_000_000, "That price is too high."),
+  durationWeeks: z.coerce
+    .number("Enter the course length in weeks.")
+    .int("Use a whole number of weeks.")
+    .min(1, "A course must be at least 1 week long.")
+    .max(52, "A course can be at most 52 weeks long."),
+  requireProjects: z.boolean(),
+  requireGrandProject: z.boolean(),
+  requireDefence: z.boolean(),
   accessDays: z.union([
     z.literal("").transform(() => null),
     z.coerce
@@ -51,8 +99,18 @@ const courseSchema = z.object({
 });
 
 function parseCourse(form: FormData) {
-  const result = courseSchema.safeParse(Object.fromEntries(form));
+  const result = courseSchema.safeParse({
+    ...Object.fromEntries(form),
+    requireProjects: form.get("requireProjects") === "on",
+    requireGrandProject: form.get("requireGrandProject") === "on",
+    requireDefence: form.get("requireDefence") === "on",
+  });
   if (!result.success) return { error: result.error.issues[0].message };
+  if (result.data.requireDefence && !result.data.requireGrandProject)
+    return {
+      error:
+        "A defence is about the Grand Project. Require the Grand Project too.",
+    };
   const { price, ...rest } = result.data;
   return { data: { ...rest, priceKobo: price * 100 } };
 }
@@ -64,6 +122,11 @@ export async function createCourse(
   await requireRole("ADMIN");
   const parsed = parseCourse(form);
   if (!parsed.data) return { error: parsed.error };
+  if (parsed.data.requireGrandProject)
+    return {
+      error:
+        "Create the course first, add its Grand Project, then turn the requirement on.",
+    };
 
   const base =
     parsed.data.title
@@ -86,7 +149,30 @@ export async function updateCourse(
   await requireRole("ADMIN");
   const parsed = parseCourse(form);
   if (!parsed.data) return { error: parsed.error };
-  await db.course.update({ where: { id }, data: parsed.data });
+  if (
+    parsed.data.requireGrandProject &&
+    !(await db.grandProject.findUnique({ where: { courseId: id } }))
+  )
+    return {
+      error:
+        "Add the Grand Project first (Weekly projects page, Grand Project), then turn the requirement on.",
+    };
+  const late = await db.project.findFirst({
+    where: { courseId: id, weekNumber: { gt: parsed.data.durationWeeks } },
+    orderBy: { weekNumber: "asc" },
+  });
+  if (late)
+    return {
+      error: `Week ${late.weekNumber} has a project ("${late.title}"). Move or delete it before shortening the course to ${parsed.data.durationWeeks} weeks.`,
+    };
+  await db.$transaction([
+    db.course.update({ where: { id }, data: parsed.data }),
+    // A module can't stay in a week the course no longer has.
+    db.module.updateMany({
+      where: { courseId: id, weekNumber: { gt: parsed.data.durationWeeks } },
+      data: { weekNumber: null },
+    }),
+  ]);
   revalidatePath("/", "layout");
   return { message: "Changes saved." };
 }
@@ -102,6 +188,28 @@ export async function setPublished(
     });
     if (lessons === 0)
       return { error: "Add at least one lesson before publishing." };
+    const course = await db.course.findUniqueOrThrow({ where: { id } });
+    const covered = await db.project.groupBy({
+      by: ["weekNumber"],
+      where: { courseId: id },
+    });
+    const have = new Set(covered.map((c) => c.weekNumber));
+    const missing = Array.from(
+      { length: course.durationWeeks },
+      (_, i) => i + 1,
+    ).filter((w) => !have.has(w));
+    if (missing.length > 0)
+      return {
+        error: `Every week needs at least one project before publishing. Missing: week ${missing.join(", ")}.`,
+      };
+    if (
+      course.requireGrandProject &&
+      !(await db.grandProject.findUnique({ where: { courseId: id } }))
+    )
+      return {
+        error:
+          "This course requires a Grand Project. Add it before publishing.",
+      };
   }
   await db.course.update({
     where: { id },
@@ -171,12 +279,24 @@ export async function renameModule(
   _: ActionState,
   form: FormData,
 ): Promise<ActionState> {
-  await courseOfModule(moduleId);
   const title = titleSchema.safeParse(form.get("title"));
   if (!title.success) return { error: title.error.issues[0].message };
+  const { courseId } = await courseOfModule(moduleId);
+  const { durationWeeks } = await db.course.findUniqueOrThrow({
+    where: { id: courseId },
+  });
+  const rawWeek = String(form.get("weekNumber") ?? "");
+  const weekNumber = rawWeek === "" ? null : Number(rawWeek);
+  if (
+    weekNumber !== null &&
+    (!Number.isInteger(weekNumber) ||
+      weekNumber < 1 ||
+      weekNumber > durationWeeks)
+  )
+    return { error: `Choose a week from 1 to ${durationWeeks}.` };
   await db.module.update({
     where: { id: moduleId },
-    data: { title: title.data },
+    data: { title: title.data, weekNumber },
   });
   revalidatePath("/", "layout");
   return { message: "Saved." };
@@ -184,9 +304,13 @@ export async function renameModule(
 
 export async function deleteModule(moduleId: string): Promise<ActionState> {
   await courseOfModule(moduleId);
-  const lessons = await db.lesson.findMany({ where: { moduleId } });
+  const videos = await db.video.findMany({
+    where: { lesson: { moduleId } },
+  });
+  const files = await storedFiles({ lesson: { moduleId } }, { moduleId });
   await db.module.delete({ where: { id: moduleId } });
-  await discardLessonVideos(lessons);
+  await discardVideos(videos);
+  await deleteObjects(files);
   revalidatePath("/", "layout");
   return {};
 }
@@ -262,9 +386,12 @@ export async function updateLesson(
 }
 
 export async function deleteLesson(lessonId: string): Promise<ActionState> {
-  const lesson = await courseOfLesson(lessonId);
+  await courseOfLesson(lessonId);
+  const videos = await db.video.findMany({ where: { lessonId } });
+  const files = await storedFiles({ lessonId }, undefined);
   await db.lesson.delete({ where: { id: lessonId } });
-  await discardLessonVideos([lesson]);
+  await discardVideos(videos);
+  await deleteObjects(files);
   revalidatePath("/", "layout");
   return {};
 }

@@ -5,7 +5,19 @@ export function listEnrollmentsFor(userId: string) {
   return db.enrollment.findMany({
     where: { userId },
     orderBy: { enrolledAt: "desc" },
-    include: { course: { select: { title: true, slug: true } } },
+    include: {
+      course: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          summary: true,
+          coverImageKey: true,
+          durationWeeks: true,
+          instructors: { select: { user: { select: { name: true } } } },
+        },
+      },
+    },
   });
 }
 
@@ -31,9 +43,22 @@ export function getEnrolledCourse(userId: string, slug: string) {
     include: {
       course: {
         include: {
+          grandProject: { select: { id: true } },
           modules: {
             orderBy: inOrder,
-            include: { lessons: { orderBy: inOrder } },
+            include: {
+              resources: { orderBy: inOrder },
+              lessons: {
+                orderBy: inOrder,
+                include: {
+                  videos: {
+                    orderBy: [{ position: "asc" }, { id: "asc" }],
+                  },
+                  images: { orderBy: inOrder },
+                  resources: { orderBy: inOrder },
+                },
+              },
+            },
           },
         },
       },

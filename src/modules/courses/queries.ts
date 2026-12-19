@@ -28,7 +28,7 @@ export function getPublishedCourse(slug: string) {
               id: true,
               title: true,
               isPreview: true,
-              videoStatus: true,
+              videos: { where: { status: "READY" }, select: { id: true } },
             },
           },
         },
@@ -52,7 +52,20 @@ export function getCourseForEditing(id: string) {
   return db.course.findUnique({
     where: { id },
     include: {
-      modules: { orderBy: inOrder, include: { lessons: { orderBy: inOrder } } },
+      modules: {
+        orderBy: inOrder,
+        include: {
+          resources: { orderBy: inOrder },
+          lessons: {
+            orderBy: inOrder,
+            include: {
+              videos: { orderBy: [{ position: "asc" }, { id: "asc" }] },
+              images: { orderBy: inOrder },
+              resources: { orderBy: inOrder },
+            },
+          },
+        },
+      },
       instructors: {
         include: { user: { select: { id: true, name: true, email: true } } },
       },

@@ -14,3 +14,7 @@ export const levelLabels = {
   ADVANCED: "Advanced",
   ALL_LEVELS: "All levels",
 } as const;
+
+export function formatDuration(weeks: number) {
+  return weeks === 1 ? "1 week" : `${weeks} weeks`;
+}

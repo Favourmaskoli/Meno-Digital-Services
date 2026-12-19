@@ -14,22 +14,30 @@ enum Role {
 }
 
 model User {
-  id            String    @id
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  role          Role      @default(STUDENT)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @default(now()) @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  teaching      CourseInstructor[]
-  enrollments   Enrollment[]
-  payments      Payment[]
-  progress      LessonProgress[]
-  submissions   Submission[]
-  attempts      Attempt[]
+  id                 String                   @id
+  name               String
+  email              String                   @unique
+  emailVerified      Boolean                  @default(false)
+  image              String?
+  role               Role                     @default(STUDENT)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @default(now()) @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  teaching           CourseInstructor[]
+  enrollments        Enrollment[]
+  payments           Payment[]
+  progress           LessonProgress[]
+  submissions        Submission[]
+  projectSubmissions ProjectSubmission[]
+  certificates       Certificate[]
+  attempts           Attempt[]
+  videoProgress      VideoProgress[]
+  studentVideos      Video[]                  @relation("StudentVideos")
+  grandSubmissions   GrandProjectSubmission[]
+  defencesAsStudent  Defence[]                @relation("DefenceStudent")
+  defenceAssignments DefenceAssessor[]
+  defenceAssessments DefenceAssessment[]
 
   @@map("user")
 }
@@ -94,28 +102,42 @@ enum CourseLevel {
 }
 
 model Course {
-  id          String             @id @default(cuid())
-  slug        String             @unique
-  title       String
-  summary     String
-  description String             @default("")
-  level       CourseLevel        @default(BEGINNER)
+  id                  String             @id @default(cuid())
+  slug                String             @unique
+  title               String
+  summary             String
+  description         String             @default("")
+  level               CourseLevel        @default(BEGINNER)
   // Money is stored in kobo (1 naira = 100 kobo), which is also what Paystack expects.
-  priceKobo   Int
+  priceKobo           Int
   // Days of access from the day a student enrolls. NULL means lifetime access.
-  accessDays  Int?
-  status      CourseStatus       @default(DRAFT)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @default(now()) @updatedAt
-  modules     Module[]
-  instructors CourseInstructor[]
-  enrollments Enrollment[]
-  payments    Payment[]
-  passMark    Int                @default(70)
-  maxAttempts Int                @default(3)
-  assignments Assignment[]
-  questions   Question[]
-  attempts    Attempt[]
+  accessDays          Int?
+  status              CourseStatus       @default(DRAFT)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @default(now()) @updatedAt
+  modules             Module[]
+  instructors         CourseInstructor[]
+  enrollments         Enrollment[]
+  payments            Payment[]
+  passMark            Int                @default(70)
+  maxAttempts         Int                @default(3)
+  assignments         Assignment[]
+  questions           Question[]
+  attempts            Attempt[]
+  // Planned learning length in weeks. Separate from accessDays (when access ends).
+  durationWeeks       Int                @default(4)
+  requireProjects     Boolean            @default(true)
+  projects            Project[]
+  rubricCriteria      RubricCriterion[]
+  grandProject        GrandProject?
+  defences            Defence[]
+  liveClasses         LiveClass[]
+  // Off for every existing course, so nothing changes until an admin turns them on.
+  requireGrandProject Boolean            @default(false)
+  requireDefence      Boolean            @default(false)
+  certificates        Certificate[]
+  // Storage key of the cover image (served by /media). Null shows a designed fallback.
+  coverImageKey       String?
 
   @@map("course")
 }
@@ -132,34 +154,41 @@ model CourseInstructor {
 }
 
 model Module {
-  id       String   @id @default(cuid())
-  courseId String
-  course   Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title    String
-  position Int
-  lessons  Lesson[]
+  id         String     @id @default(cuid())
+  courseId   String
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title      String
+  position   Int
+  weekNumber Int?
+  lessons    Lesson[]
+  resources  Resource[]
 
   @@index([courseId])
   @@map("module")
 }
 
 model Lesson {
-  id          String   @id @default(cuid())
-  moduleId    String
-  module      Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  title       String
-  description String   @default("")
-  position    Int
-  required    Boolean  @default(true)
+  id            String           @id @default(cuid())
+  moduleId      String
+  module        Module           @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title         String
+  description   String           @default("")
+  position      Int
+  required      Boolean          @default(true)
   // Used later so lessons added after a student enrolls don't block their certificate.
-  createdAt   DateTime @default(now())
+  createdAt     DateTime         @default(now())
   // Free preview lessons can be watched by anyone once the course is published.
   isPreview     Boolean          @default(false)
   videoStatus   VideoStatus      @default(NONE)
   muxUploadId   String?
   muxAssetId    String?
+  // Legacy single-video columns from Phase 4. Videos now live in the video table; these are
+  // kept untouched (not read any more) so nothing is lost and a rollback is possible.
   muxPlaybackId String?
   progress      LessonProgress[]
+  videos        Video[]
+  images        LessonImage[]
+  resources     Resource[]
 
   @@index([moduleId])
   @@map("lesson")
@@ -193,16 +222,16 @@ model Payment {
 }
 
 model Enrollment {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
-  courseId   String
-  course     Course    @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  enrolledAt DateTime  @default(now())
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courseId      String
+  course        Course    @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  enrolledAt    DateTime  @default(now())
   // NULL means lifetime access.
-  expiresAt  DateTime?
+  expiresAt     DateTime?
   // Final assessment attempts an admin has granted on top of the course's limit.
-  extraAttempts Int    @default(0)
+  extraAttempts Int       @default(0)
 
   @@unique([userId, courseId])
   @@index([courseId])
@@ -293,4 +322,419 @@ model Attempt {
   @@index([userId, courseId])
   @@index([courseId])
   @@map("attempt")
+}
+
+model Project {
+  id                     String              @id @default(cuid())
+  courseId               String
+  course                 Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  weekNumber             Int
+  title                  String
+  description            String              @default("")
+  objectives             String              @default("")
+  instructions           String              @default("")
+  deliverables           String              @default("")
+  submissionRequirements String              @default("")
+  // Due this many days after the student enrolls.
+  dueAfterDays           Int
+  required               Boolean             @default(true)
+  // When on, a student must upload a video presentation before handing in.
+  requireVideo           Boolean             @default(false)
+  createdAt              DateTime            @default(now())
+  submissions            ProjectSubmission[]
+
+  @@index([courseId, weekNumber])
+  @@map("project")
+}
+
+model ProjectSubmission {
+  id           String           @id @default(cuid())
+  projectId    String
+  project      Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text         String           @default("")
+  link         String           @default("")
+  status       SubmissionStatus @default(SUBMITTED)
+  feedback     String           @default("")
+  submittedAt  DateTime         @default(now())
+  gradedAt     DateTime?
+  // Empty until the student presses Submit, so unfinished work isn't shown to reviewers.
+  handedInAt   DateTime?
+  attempts     Int              @default(0)
+  // The mentor's total as a percentage of the rubric, set when they review.
+  scorePercent Int?
+  videoId      String?          @unique
+  video        Video?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
+  scores       ProjectScore[]
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("project_submission")
+}
+
+/**
+ * One line of a course's marking rubric. A course with none uses the default rubric.
+ */
+model RubricCriterion {
+  id          String @id @default(cuid())
+  courseId    String
+  course      Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  name        String
+  description String @default("")
+  maxPoints   Int
+  position    Int
+
+  @@index([courseId, position])
+  @@map("rubric_criterion")
+}
+
+/**
+ * A mentor's mark for one rubric line. The name and maximum are copied so later rubric edits don't change old marks.
+ */
+model ProjectScore {
+  id           String            @id @default(cuid())
+  submissionId String
+  submission   ProjectSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  criterion    String
+  maxPoints    Int
+  points       Int
+  comment      String            @default("")
+  position     Int
+
+  @@index([submissionId])
+  @@map("project_score")
+}
+
+model Certificate {
+  id          String   @id @default(cuid())
+  number      String   @unique
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  courseId    String
+  course      Course   @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  studentName String
+  courseTitle String
+  completedAt DateTime
+  issuedAt    DateTime @default(now())
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("certificate")
+}
+
+model CertificateSetting {
+  id             String @id
+  signatoryName  String @default("")
+  signatoryTitle String @default("")
+  signatureUrl   String @default("")
+  logoUrl        String @default("")
+
+  @@map("certificate_setting")
+}
+
+enum VideoProvider {
+  MUX
+  NEON
+}
+
+model Video {
+  id              String                  @id @default(cuid())
+  // A video belongs to a lesson (course content) or to a student (their own project video).
+  lessonId        String?
+  lesson          Lesson?                 @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  ownerId         String?
+  owner           User?                   @relation("StudentVideos", fields: [ownerId], references: [id], onDelete: Restrict)
+  provider        VideoProvider
+  title           String
+  description     String                  @default("")
+  position        Int
+  // Students must watch this video before they can mark the lesson complete.
+  required        Boolean                 @default(true)
+  status          VideoStatus             @default(NONE)
+  durationSeconds Int?
+  // Provider-specific IDs. Mux: uploadId, assetId, playbackId.
+  providerData    Json                    @default("{}")
+  // Why processing failed, in words a person can act on. Empty when nothing went wrong.
+  errorMessage    String                  @default("")
+  // An admin chose to keep this student video past the retention period.
+  retentionHold   Boolean                 @default(false)
+  // A live class this video is the recording of.
+  liveClassId     String?                 @unique
+  liveClass       LiveClass?              @relation(fields: [liveClassId], references: [id], onDelete: Cascade)
+  createdAt       DateTime                @default(now())
+  watched         VideoProgress[]
+  submission      ProjectSubmission?
+  grandSubmission GrandProjectSubmission?
+
+  @@index([lessonId, position])
+  @@index([ownerId])
+  @@map("video")
+}
+
+model VideoProgress {
+  userId      String
+  videoId     String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video       Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  completedAt DateTime @default(now())
+
+  @@id([userId, videoId])
+  @@index([videoId])
+  @@map("video_progress")
+}
+
+enum ImagePlacement {
+  TOP
+  BOTTOM
+  LEFT
+  RIGHT
+}
+
+enum ResourceType {
+  YOUTUBE
+  VIDEO_LINK
+  ARTICLE
+  DOCUMENTATION
+  PLATFORM
+  OTHER
+}
+
+model LessonImage {
+  id         String         @id @default(cuid())
+  lessonId   String
+  lesson     Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  storageKey String         @unique
+  altText    String
+  caption    String         @default("")
+  placement  ImagePlacement @default(TOP)
+  position   Int
+  createdAt  DateTime       @default(now())
+
+  @@index([lessonId, position])
+  @@map("lesson_image")
+}
+
+// Belongs to exactly one lesson or module (enforced by a CHECK in the migration).
+model Resource {
+  id           String       @id @default(cuid())
+  lessonId     String?
+  lesson       Lesson?      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  moduleId     String?
+  module       Module?      @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  type         ResourceType
+  title        String
+  description  String       @default("")
+  url          String
+  position     Int
+  thumbnailKey String?
+  createdAt    DateTime     @default(now())
+
+  @@index([lessonId, position])
+  @@index([moduleId, position])
+  @@map("resource")
+}
+
+/**
+ * Mux webhook deliveries we have already handled, so a repeat is ignored.
+ */
+model MuxWebhookEvent {
+  id         String   @id
+  type       String
+  receivedAt DateTime @default(now())
+
+  @@map("mux_webhook_event")
+}
+
+enum DefenceStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum DefenceOutcome {
+  PASSED
+  FAILED
+}
+
+/**
+ * The one capstone project of a course.
+ */
+model GrandProject {
+  id                     String                   @id @default(cuid())
+  courseId               String                   @unique
+  course                 Course                   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title                  String
+  description            String                   @default("")
+  objectives             String                   @default("")
+  instructions           String                   @default("")
+  deliverables           String                   @default("")
+  submissionRequirements String                   @default("")
+  requireVideo           Boolean                  @default(true)
+  // Due this many days after the student enrolls.
+  dueAfterDays           Int
+  createdAt              DateTime                 @default(now())
+  submissions            GrandProjectSubmission[]
+
+  @@map("grand_project")
+}
+
+model GrandProjectSubmission {
+  id             String           @id @default(cuid())
+  grandProjectId String
+  grandProject   GrandProject     @relation(fields: [grandProjectId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text           String           @default("")
+  link           String           @default("")
+  status         SubmissionStatus @default(SUBMITTED)
+  feedback       String           @default("")
+  submittedAt    DateTime         @default(now())
+  gradedAt       DateTime?
+  handedInAt     DateTime?
+  attempts       Int              @default(0)
+  videoId        String?          @unique
+  video          Video?           @relation(fields: [videoId], references: [id], onDelete: SetNull)
+
+  @@unique([grandProjectId, userId])
+  @@index([userId])
+  @@map("grand_project_submission")
+}
+
+/**
+ * A live defence of the Grand Project, held on a meeting link the team pastes in.
+ */
+model Defence {
+  id              String              @id @default(cuid())
+  courseId        String
+  course          Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User                @relation("DefenceStudent", fields: [userId], references: [id], onDelete: Cascade)
+  scheduledAt     DateTime
+  durationMinutes Int                 @default(30)
+  meetingUrl      String
+  notes           String              @default("")
+  status          DefenceStatus       @default(SCHEDULED)
+  outcome         DefenceOutcome?
+  scorePercent    Int?
+  createdAt       DateTime            @default(now())
+  assessors       DefenceAssessor[]
+  assessments     DefenceAssessment[]
+
+  @@index([courseId, scheduledAt])
+  @@index([userId])
+  @@map("defence")
+}
+
+model DefenceAssessor {
+  defenceId String
+  defence   Defence @relation(fields: [defenceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([defenceId, userId])
+  @@map("defence_assessor")
+}
+
+/**
+ * One assessor's marks for one defence.
+ */
+model DefenceAssessment {
+  id           String         @id @default(cuid())
+  defenceId    String
+  defence      Defence        @relation(fields: [defenceId], references: [id], onDelete: Cascade)
+  assessorId   String
+  assessor     User           @relation(fields: [assessorId], references: [id], onDelete: Cascade)
+  scorePercent Int
+  comment      String         @default("")
+  submittedAt  DateTime       @default(now())
+  scores       DefenceScore[]
+
+  @@unique([defenceId, assessorId])
+  @@map("defence_assessment")
+}
+
+model DefenceScore {
+  id           String            @id @default(cuid())
+  assessmentId String
+  assessment   DefenceAssessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  criterion    String
+  maxPoints    Int
+  points       Int
+  comment      String            @default("")
+  position     Int
+
+  @@index([assessmentId])
+  @@map("defence_score")
+}
+
+/// One row (id "main") of settings an administrator can change.
+model AppSetting {
+  id                    String   @id
+  weeklyVideoMaxMinutes Int      @default(10)
+  grandVideoMaxMinutes  Int      @default(20)
+  videoRetentionMonths  Int      @default(12)
+  retentionWarningDays  Int      @default(30)
+  updatedAt             DateTime @updatedAt
+
+  @@map("app_setting")
+}
+
+/// The weekly project rubric used by courses that haven't set their own.
+model DefaultRubricCriterion {
+  id          String @id @default(cuid())
+  name        String
+  description String @default("")
+  maxPoints   Int
+  position    Int
+
+  @@map("default_rubric_criterion")
+}
+
+/// Remembers that admins were warned about a video being deleted on a given date.
+model RetentionNotice {
+  videoId String
+  dueAt   DateTime
+  sentAt  DateTime @default(now())
+
+  @@id([videoId, dueAt])
+  @@map("retention_notice")
+}
+
+/// A record of every student video removed by the retention rules or by an admin.
+model RetentionLog {
+  id        String   @id @default(cuid())
+  videoId   String
+  userId    String?
+  courseId  String?
+  reason    String
+  status    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("retention_log")
+}
+
+enum LiveClassStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+model LiveClass {
+  id              String          @id @default(cuid())
+  courseId        String
+  course          Course          @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  description     String          @default("")
+  startsAt        DateTime
+  durationMinutes Int             @default(60)
+  meetingUrl      String
+  status          LiveClassStatus @default(SCHEDULED)
+  createdAt       DateTime        @default(now())
+  recording       Video?
+
+  @@index([courseId, startsAt])
+  @@map("live_class")
 }

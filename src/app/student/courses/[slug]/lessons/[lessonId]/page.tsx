@@ -2,12 +2,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CompleteButton } from "@/components/complete-button";
 import { DashboardShell } from "@/components/dashboard-shell";
-import { VideoPlayer } from "@/components/video-player";
+import { LessonBody, ResourceList } from "@/components/lesson-content";
+import { LessonVideos } from "@/components/lesson-videos";
 import { requireRole } from "@/modules/auth/guards";
 import { isActive } from "@/modules/enrollments/access";
 import { getEnrolledCourse } from "@/modules/enrollments/queries";
-import { isMuxConfigured, signPlayback } from "@/modules/lessons/mux";
 import { completedLessonIds } from "@/modules/lessons/queries";
+import { playbackFor, watchedVideoIds } from "@/modules/videos/queries";
 
 export default async function Page({
   params,
@@ -23,7 +24,10 @@ export default async function Page({
   const index = lessons.findIndex((l) => l.id === lessonId);
   if (index < 0) notFound();
   const lesson = lessons[index];
-  const done = await completedLessonIds(user.id, enrollment.course.id);
+  const [done, watched] = await Promise.all([
+    completedLessonIds(user.id, enrollment.course.id),
+    watchedVideoIds(user.id, [lesson.id]),
+  ]);
   const base = `/student/courses/${slug}`;
 
   return (
@@ -31,23 +35,21 @@ export default async function Page({
       <Link href={base} className="text-sm underline">
         Back to {enrollment.course.title}
       </Link>
-      {lesson.videoStatus === "READY" &&
-      lesson.muxPlaybackId &&
-      isMuxConfigured() ? (
-        <VideoPlayer
-          key={lesson.id}
-          playbackId={lesson.muxPlaybackId}
-          tokens={signPlayback(lesson.muxPlaybackId, enrollment.expiresAt)}
-          title={lesson.title}
-        />
-      ) : (
-        <p className="panel text-slate-600">
-          There&apos;s no video for this lesson yet.
-        </p>
-      )}
-      {lesson.description && (
-        <p className="whitespace-pre-line">{lesson.description}</p>
-      )}
+      <LessonVideos
+        key={lesson.id}
+        videos={lesson.videos
+          .filter((v) => v.status === "READY")
+          .map((v) => ({
+            id: v.id,
+            title: v.title,
+            description: v.description,
+            required: v.required,
+            watched: watched.has(v.id),
+            source: playbackFor(v, enrollment.expiresAt),
+          }))}
+      />
+      <LessonBody description={lesson.description} images={lesson.images} />
+      <ResourceList resources={lesson.resources} />
       <div>
         <CompleteButton lessonId={lesson.id} done={done.has(lesson.id)} />
       </div>

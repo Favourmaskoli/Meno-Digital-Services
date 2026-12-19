@@ -7,6 +7,10 @@ type Values = {
   level: keyof typeof levelLabels;
   priceKobo: number;
   accessDays: number | null;
+  durationWeeks: number;
+  requireProjects: boolean;
+  requireGrandProject: boolean;
+  requireDefence: boolean;
 };
 
 export function CourseFields({ course }: { course?: Values }) {
@@ -38,6 +42,52 @@ export function CourseFields({ course }: { course?: Values }) {
           defaultValue={course?.description}
         />
       </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="field">
+          <span>Course length in weeks (4, 6, 8, 12...)</span>
+          <input
+            name="durationWeeks"
+            type="number"
+            min={1}
+            max={52}
+            step={1}
+            required
+            list="duration-presets"
+            defaultValue={course?.durationWeeks ?? 8}
+          />
+          <datalist id="duration-presets">
+            {[4, 6, 8, 12].map((w) => (
+              <option key={w} value={w} />
+            ))}
+          </datalist>
+        </label>
+        <label className="flex items-center gap-2 self-end pb-2 text-sm">
+          <input
+            type="checkbox"
+            name="requireProjects"
+            defaultChecked={course?.requireProjects ?? true}
+          />
+          Students must pass the weekly projects to earn the certificate
+        </label>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="requireGrandProject"
+            defaultChecked={course?.requireGrandProject ?? false}
+          />
+          Students must pass the Grand Project to earn the certificate
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="requireDefence"
+            defaultChecked={course?.requireDefence ?? false}
+          />
+          Students must also pass the Grand Project defence
+        </label>
+      </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="field">
           <span>Price (₦)</span>

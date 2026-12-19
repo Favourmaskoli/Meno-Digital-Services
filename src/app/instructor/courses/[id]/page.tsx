@@ -30,7 +30,17 @@ export default async function Page({
       <Link href={`/teach/courses/${course.id}`} className="btn btn-outline">
         Assignments and final assessment
       </Link>
-      <CurriculumEditor courseId={course.id} modules={course.modules} />
+      <Link
+        href={`/teach/courses/${course.id}/projects`}
+        className="btn btn-outline"
+      >
+        Weekly projects
+      </Link>
+      <CurriculumEditor
+        courseId={course.id}
+        modules={course.modules}
+        weeks={course.durationWeeks}
+      />
     </DashboardShell>
   );
 }

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import { CourseCover } from "@/components/course-card";
 import { EnrollBox } from "@/components/enroll-box";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import {
   formatAccess,
+  formatDuration,
   formatPrice,
   levelLabels,
 } from "@/modules/courses/format";
@@ -24,6 +26,12 @@ export default async function CoursePage({
         <Link href="/academy#courses" className="text-sm underline">
           All courses
         </Link>
+        {course.coverImageKey && (
+          <CourseCover
+            coverImageKey={course.coverImageKey}
+            className="mt-4 rounded-2xl"
+          />
+        )}
         <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-balance text-navy">
           {course.title}
         </h1>
@@ -47,7 +55,7 @@ export default async function CoursePage({
                 {module.lessons.map((lesson) => (
                   <li key={lesson.id}>
                     {lesson.title}
-                    {lesson.isPreview && lesson.videoStatus === "READY" && (
+                    {lesson.isPreview && lesson.videos.length > 0 && (
                       <Link
                         href={`/academy/courses/${course.slug}/preview/${lesson.id}`}
                         className="ml-3 text-sm font-semibold text-brand underline"
@@ -67,6 +75,12 @@ export default async function CoursePage({
           {formatPrice(course.priceKobo)}
         </p>
         <dl className="mt-5 space-y-3 text-sm">
+          <div>
+            <dt className="text-blue-200">Course length</dt>
+            <dd className="font-semibold">
+              {formatDuration(course.durationWeeks)}, with a project every week
+            </dd>
+          </div>
           <div>
             <dt className="text-blue-200">Access</dt>
             <dd className="font-semibold">{formatAccess(course.accessDays)}</dd>

@@ -23,6 +23,17 @@ const schema = z.object({
   MUX_TOKEN_SECRET: optional(z.string()),
   MUX_SIGNING_KEY_ID: optional(z.string()),
   MUX_SIGNING_PRIVATE_KEY: optional(z.string()),
+  MUX_WEBHOOK_SECRET: optional(z.string()),
+  MAX_STUDENT_VIDEO_SECONDS: optional(
+    z.coerce.number().int().min(10).max(7200),
+  ),
+  CRON_SECRET: optional(z.string().min(16, "must be at least 16 characters")),
+  // Neon Object Storage (S3-compatible). Used for course covers, lesson images and thumbnails.
+  STORAGE_ENDPOINT: optional(z.url()),
+  STORAGE_REGION: optional(z.string()),
+  STORAGE_BUCKET: optional(z.string()),
+  STORAGE_ACCESS_KEY_ID: optional(z.string()),
+  STORAGE_SECRET_ACCESS_KEY: optional(z.string()),
 });
 
 const parsed = schema.safeParse(process.env);

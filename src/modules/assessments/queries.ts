@@ -27,8 +27,9 @@ export function fingerprint(
 }
 
 /**
- * What a student needs for a certificate. Lessons and assignments added after
- * the student enrolled don't count against them.
+ * What a student needs for a certificate. Lessons, assignments and projects
+ * added after the student enrolled don't count against them. Weekly projects
+ * only count while the course has that requirement switched on.
  */
 export async function getRequirements(
   userId: string,
@@ -38,30 +39,84 @@ export async function getRequirements(
   const before = { required: true, createdAt: { lte: enrolledAt } };
   const lessonWhere = { ...before, module: { courseId } };
   const assignmentWhere = { ...before, courseId };
+  const projectWhere = { ...before, courseId };
 
-  const [lessons, lessonsDone, assignments, assignmentsPassed, passedAttempt] =
-    await Promise.all([
-      db.lesson.count({ where: lessonWhere }),
-      db.lessonProgress.count({ where: { userId, lesson: lessonWhere } }),
-      db.assignment.count({ where: assignmentWhere }),
-      db.submission.count({
-        where: { userId, status: "PASSED", assignment: assignmentWhere },
-      }),
-      db.attempt.findFirst({
-        where: { userId, courseId, passed: true },
-        select: { id: true },
-      }),
-    ]);
-
-  return {
+  const [
+    course,
     lessons,
     lessonsDone,
     assignments,
     assignmentsPassed,
+    projects,
+    projectsPassed,
+    passedAttempt,
+  ] = await Promise.all([
+    db.course.findUniqueOrThrow({
+      where: { id: courseId },
+      select: {
+        requireProjects: true,
+        requireGrandProject: true,
+        requireDefence: true,
+        grandProject: { select: { id: true, createdAt: true } },
+      },
+    }),
+    db.lesson.count({ where: lessonWhere }),
+    db.lessonProgress.count({ where: { userId, lesson: lessonWhere } }),
+    db.assignment.count({ where: assignmentWhere }),
+    db.submission.count({
+      where: { userId, status: "PASSED", assignment: assignmentWhere },
+    }),
+    db.project.count({ where: projectWhere }),
+    db.projectSubmission.count({
+      where: { userId, status: "PASSED", project: projectWhere },
+    }),
+    db.attempt.findFirst({
+      where: { userId, courseId, passed: true },
+      select: { id: true },
+    }),
+  ]);
+
+  const projectsOk = !course.requireProjects || projectsPassed >= projects;
+
+  // Like projects, the Grand Project only counts for students who enrolled after it existed.
+  const grandApplies =
+    course.requireGrandProject &&
+    course.grandProject !== null &&
+    course.grandProject.createdAt <= enrolledAt;
+  const defenceApplies = grandApplies && course.requireDefence;
+  const [grandPassed, defencePassed] = await Promise.all([
+    course.grandProject
+      ? db.grandProjectSubmission.count({
+          where: {
+            userId,
+            status: "PASSED",
+            grandProjectId: course.grandProject.id,
+          },
+        })
+      : Promise.resolve(0),
+    db.defence.count({ where: { userId, courseId, outcome: "PASSED" } }),
+  ]);
+  const grandOk = !grandApplies || grandPassed > 0;
+  const defenceOk = !defenceApplies || defencePassed > 0;
+  return {
+    grandProjectApplies: grandApplies,
+    defenceApplies,
+    grandProjectPassed: grandPassed > 0,
+    defencePassed: defencePassed > 0,
+    lessons,
+    lessonsDone,
+    assignments,
+    assignmentsPassed,
+    projects,
+    projectsPassed,
+    requireProjects: course.requireProjects,
     finalPassed: Boolean(passedAttempt),
     complete:
       lessonsDone >= lessons &&
       assignmentsPassed >= assignments &&
+      projectsOk &&
+      grandOk &&
+      defenceOk &&
       Boolean(passedAttempt),
   };
 }

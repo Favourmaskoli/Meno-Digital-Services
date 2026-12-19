@@ -124,6 +124,9 @@ export default async function Page({
       >
         Back to the course
       </Link>
+      <Link href={`/teach/courses/${id}/projects`} className="btn btn-outline">
+        Weekly projects
+      </Link>
 
       <section className="space-y-4">
         <h2 className="text-xl font-semibold">Assignments</h2>

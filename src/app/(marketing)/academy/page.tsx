@@ -1,11 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 import { connection } from "next/server";
-import {
-  formatAccess,
-  formatPrice,
-  levelLabels,
-} from "@/modules/courses/format";
+import { CourseCard } from "@/components/course-card";
 import { listPublishedCourses } from "@/modules/courses/queries";
 
 export const metadata = { title: "Meno Digital Academy" };
@@ -111,30 +106,10 @@ export default async function AcademyPage() {
           <ul className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {courses.map((course) => (
               <li key={course.id}>
-                <Link
+                <CourseCard
+                  course={course}
                   href={`/academy/courses/${course.slug}`}
-                  className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 transition-colors hover:border-brand"
-                >
-                  <span className="text-sm text-brand">
-                    {levelLabels[course.level]}
-                  </span>
-                  <h3 className="mt-2 text-xl font-bold">{course.title}</h3>
-                  <p className="mt-2 text-slate-600">{course.summary}</p>
-                  {course.instructors.length > 0 && (
-                    <p className="mt-3 text-sm text-slate-600">
-                      With{" "}
-                      {course.instructors.map((i) => i.user.name).join(", ")}
-                    </p>
-                  )}
-                  <div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 pt-6">
-                    <span className="text-2xl font-extrabold text-navy">
-                      {formatPrice(course.priceKobo)}
-                    </span>
-                    <span className="text-sm text-slate-600">
-                      {formatAccess(course.accessDays)}
-                    </span>
-                  </div>
-                </Link>
+                />
               </li>
             ))}
           </ul>
