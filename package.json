@@ -18,7 +18,8 @@
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
-    "user:role": "tsx scripts/set-role.ts"
+    "user:role": "tsx scripts/set-role.ts",
+    "seed:week1": "tsx scripts/seed-week-1.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -139,3 +139,11 @@ Students with active access see classes at **Live classes and recordings** on th
 5. Replace the certificate placeholder logo and signature.
 6. The sign-up rate limit is kept in memory, so on Vercel it is per server instance. Move it to a database or Redis before heavy traffic.
 7. Write a refund policy and terms page.
+
+## Design system and navigation (UI update, part 1)
+
+- Colours, type and spacing are tokens in `src/app/globals.css`. Reusable classes: `.btn`, `.panel`, `.badge`, `.progress`, `.table`, `.empty`, `.field`, `.prose-lesson`.
+- `src/components/ui.tsx` has `Badge`, `StatusBadge`, `ProgressBar` and `EmptyState`.
+- Every signed-in page uses `DashboardShell`: a sidebar on large screens and a menu button on phones. The links depend on the role (student, instructor, admin).
+- `not-found.tsx` and `error.tsx` give friendly 404 and error pages.
+- No database, payment, grading or certificate logic was changed.

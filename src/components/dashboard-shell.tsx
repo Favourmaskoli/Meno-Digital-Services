@@ -1,10 +1,37 @@
-"use client";
+import { headers } from "next/headers";
+import { auth } from "@/modules/auth/server";
+import { AppShell, type NavItem } from "./app-shell";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { authClient } from "@/modules/auth/client";
+const nav: Record<string, NavItem[]> = {
+  STUDENT: [
+    { href: "/student", label: "My courses", match: ["/student/courses"] },
+    { href: "/student/certificates", label: "Certificates" },
+    { href: "/academy#courses", label: "Browse courses" },
+  ],
+  INSTRUCTOR: [
+    {
+      href: "/instructor",
+      label: "My courses",
+      match: ["/teach", "/instructor"],
+    },
+  ],
+  ADMIN: [
+    { href: "/admin", label: "Courses", match: ["/admin/courses", "/teach"] },
+    { href: "/admin/payments", label: "Payments" },
+    { href: "/admin/certificates", label: "Certificates" },
+    { href: "/admin/video-usage", label: "Video usage" },
+    { href: "/admin/settings", label: "Settings" },
+  ],
+};
 
-export function DashboardShell({
+const roleLabel: Record<string, string> = {
+  STUDENT: "Student",
+  INSTRUCTOR: "Instructor",
+  ADMIN: "Administrator",
+};
+
+/** The frame around every signed-in page: sidebar on large screens, menu on small ones. */
+export async function DashboardShell({
   title,
   name,
   children,
@@ -13,30 +40,16 @@ export function DashboardShell({
   name: string;
   children?: React.ReactNode;
 }) {
-  const router = useRouter();
-
-  async function signOut() {
-    const { error } = await authClient.signOut();
-    if (error) return;
-    router.replace("/sign-in");
-    router.refresh();
-  }
-
+  const session = await auth.api.getSession({ headers: await headers() });
+  const role = session?.user.role ?? "STUDENT";
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold">{title}</h1>
-        <div className="flex gap-2">
-          <Link href="/academy" className="btn btn-outline">
-            View website
-          </Link>
-          <button onClick={signOut} className="btn btn-outline">
-            Sign out
-          </button>
-        </div>
-      </header>
-      <p className="mt-2 text-slate-600">Signed in as {name}</p>
-      <div className="mt-8 space-y-8">{children}</div>
-    </main>
+    <AppShell
+      title={title}
+      name={name}
+      roleLabel={roleLabel[role] ?? "Member"}
+      items={nav[role] ?? []}
+    >
+      {children}
+    </AppShell>
   );
 }

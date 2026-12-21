@@ -31,12 +31,12 @@ export function ActionForm({
           {pending ? "Saving..." : submit}
         </button>
         {state.error && (
-          <p role="alert" className="text-sm text-red-700">
+          <p role="alert" className="text-sm font-medium text-red-700">
             {state.error}
           </p>
         )}
         {state.message && !pending && (
-          <p role="status" className="text-sm text-green-800">
+          <p role="status" className="text-sm font-medium text-emerald-800">
             {state.message}
           </p>
         )}

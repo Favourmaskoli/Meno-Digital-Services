@@ -65,27 +65,29 @@ export function CourseCard({
 }) {
   return (
     <div
-      className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-colors hover:border-brand"
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-white shadow-sm transition-shadow hover:shadow-md"
       data-course-card={course.slug}
     >
       <Link href={href} className="flex flex-1 flex-col">
         <CourseCover coverImageKey={course.coverImageKey} />
         <div className="flex flex-1 flex-col p-5">
           {course.level && (
-            <span className="text-sm text-brand">
+            <span className="badge badge-blue self-start">
               {levelLabels[course.level]}
             </span>
           )}
-          <h3 className="mt-1 text-xl font-bold">{course.title}</h3>
-          <p className="mt-2 text-slate-600">{course.summary}</p>
+          <h3 className="mt-2 text-lg leading-snug font-bold text-navy">
+            {course.title}
+          </h3>
+          <p className="muted mt-1.5 line-clamp-3 text-sm">{course.summary}</p>
           {course.instructors.length > 0 && (
-            <p className="mt-3 text-sm text-slate-600">
+            <p className="muted mt-3 text-sm">
               With {course.instructors.map((i) => i.user.name).join(", ")}
             </p>
           )}
           <div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 pt-5">
             {course.priceKobo !== undefined && (
-              <span className="text-2xl font-extrabold text-navy">
+              <span className="text-xl font-extrabold text-navy">
                 {formatPrice(course.priceKobo)}
               </span>
             )}
